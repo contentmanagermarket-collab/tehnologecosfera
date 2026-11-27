@@ -315,12 +315,42 @@
     const employeeInput = document.getElementById('employee');
     const positionInput = document.getElementById('position');
     const openedByNameInput = document.getElementById('openedByName');
+    const RETRY_DELAYS_MS = [0, 1000, 2000, 4000];
+    let branchRetryTimer = null;
 
     startDate.value = new Date().toISOString().slice(0, 10);
 
     function showMessage(type, text) {
       message.className = `message ${type}`;
       message.textContent = text;
+    }
+
+    function wait(delay) {
+      return new Promise((resolve) => setTimeout(resolve, delay));
+    }
+
+    async function fetchWithRetry(url, options = {}) {
+      let lastError = null;
+
+      for (let index = 0; index < RETRY_DELAYS_MS.length; index += 1) {
+        if (RETRY_DELAYS_MS[index]) await wait(RETRY_DELAYS_MS[index]);
+
+        try {
+          const response = await fetch(url, options);
+          if (response.ok) return response;
+
+          const error = new Error(`Сервер временно недоступен (HTTP ${response.status}).`);
+          error.retryable = [502, 503, 504].includes(response.status);
+          throw error;
+        } catch (error) {
+          lastError = error;
+          if (error.retryable === false || index === RETRY_DELAYS_MS.length - 1) {
+            throw error;
+          }
+        }
+      }
+
+      throw lastError;
     }
 
     function setupAutocomplete(input, list, kind, onSelect) {
@@ -398,8 +428,14 @@
     );
 
     async function loadBranches() {
+      clearTimeout(branchRetryTimer);
+      branchSelect.disabled = true;
+      branchSelect.innerHTML = '<option value="">Загрузка объектов...</option>';
+      branchHint.textContent = 'Подключаемся к серверу...';
+      branchHint.style.color = '';
+
       try {
-        const response = await fetch(BRANCHES_URL);
+        const response = await fetchWithRetry(BRANCHES_URL);
         const result = await response.json();
 
         if (!result.success) {
@@ -414,10 +450,14 @@
           option.textContent = branch.name;
           branchSelect.appendChild(option);
         });
+        branchSelect.disabled = false;
+        branchHint.textContent = 'Выберите объект и откройте вахту';
+        branchHint.style.color = '';
       } catch (error) {
-        branchSelect.innerHTML = '<option value="">Объекты не загрузились</option>';
-        branchHint.textContent = error.message;
+        branchSelect.innerHTML = '<option value="">Сервер временно недоступен</option>';
+        branchHint.textContent = 'Не удалось подключиться. Повторяем автоматически...';
         branchHint.style.color = '#b33424';
+        branchRetryTimer = setTimeout(loadBranches, 15000);
       }
     }
 
