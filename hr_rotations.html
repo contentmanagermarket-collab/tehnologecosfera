@@ -744,6 +744,9 @@
       <label for="editEmployeeName">ФИО сотрудника</label>
       <input id="editEmployeeName" type="text" autocomplete="off" />
 
+      <label for="editPosition">Должность</label>
+      <input id="editPosition" type="text" autocomplete="off" />
+
       <label for="editBranchId">Объект</label>
       <select id="editBranchId"></select>
 
@@ -755,6 +758,9 @@
         <option value="45">45 дней</option>
         <option value="60">60 дней</option>
       </select>
+
+      <label for="editPositionChangeDate">Дата изменения должности</label>
+      <input id="editPositionChangeDate" type="date" />
 
       <div id="editActualEndGroup" style="display:none;">
         <label for="editActualEndDate">Фактическая дата закрытия</label>
@@ -801,9 +807,11 @@
     const editModal = document.getElementById('editModal');
     const editEmployee = document.getElementById('editEmployee');
     const editEmployeeName = document.getElementById('editEmployeeName');
+    const editPosition = document.getElementById('editPosition');
     const editBranchId = document.getElementById('editBranchId');
     const editStartDate = document.getElementById('editStartDate');
     const editDurationDays = document.getElementById('editDurationDays');
+    const editPositionChangeDate = document.getElementById('editPositionChangeDate');
     const editActualEndGroup = document.getElementById('editActualEndGroup');
     const editActualEndDate = document.getElementById('editActualEndDate');
     const cancelEditButton = document.getElementById('cancelEditButton');
@@ -814,6 +822,7 @@
     let currentRotationPlannedEndDate = '';
     let currentEditRotationId = '';
     let currentEditIsClosed = false;
+    let currentEditPosition = '';
     let currentHrName = '';
     let availableBranches = [];
     let viewMode = 'all';
@@ -982,6 +991,7 @@
               <div class="employee-name">${escapeHtml(item.employee_name || '-')}</div>
               <div class="employee-branch">${escapeHtml(item.branch_name || '-')}</div>
               <div class="employee-position">${escapeHtml(item.position || 'Должность не указана')}</div>
+              ${item.position_change_date_display ? `<div class="employee-position">с ${escapeHtml(item.position_change_date_display)}</div>` : ''}
             </div>
           </div>
           <div class="gantt-cell" data-label="Комментарий">
@@ -1155,6 +1165,8 @@
       currentEditIsClosed = item.raw_status === 'closed';
       editEmployee.textContent = item.employee_name || '';
       editEmployeeName.value = item.employee_name || '';
+      currentEditPosition = item.position || '';
+      editPosition.value = currentEditPosition;
       const currentBranch = availableBranches.find((branch) => (
         branch._id === item.branch_object_id
         || branch._id === item.branch_id
@@ -1164,6 +1176,7 @@
       editBranchId.value = currentBranch ? (currentBranch._id || currentBranch.code) : '';
       editStartDate.value = item.start_date || '';
       editDurationDays.value = String(item.planned_duration_days || 45);
+      editPositionChangeDate.value = item.position_change_date || '';
       editActualEndDate.value = item.actual_end_date || '';
       editActualEndGroup.style.display = currentEditIsClosed ? 'block' : 'none';
       editModal.classList.add('open');
@@ -1172,6 +1185,7 @@
     function closeEditModal() {
       currentEditRotationId = '';
       currentEditIsClosed = false;
+      currentEditPosition = '';
       editModal.classList.remove('open');
     }
 
@@ -1180,6 +1194,16 @@
       if (!editEmployeeName.value.trim()) {
         alert('Укажите ФИО сотрудника.');
         editEmployeeName.focus();
+        return;
+      }
+      if (!editPosition.value.trim()) {
+        alert('Укажите должность сотрудника.');
+        editPosition.focus();
+        return;
+      }
+      if (editPosition.value.trim() !== currentEditPosition.trim() && !editPositionChangeDate.value) {
+        alert('Укажите дату изменения должности.');
+        editPositionChangeDate.focus();
         return;
       }
       if (!editStartDate.value) {
@@ -1205,6 +1229,8 @@
           body: JSON.stringify({
             token,
             employee_name: editEmployeeName.value.trim(),
+            position: editPosition.value.trim(),
+            position_change_date: editPositionChangeDate.value,
             branch_id: editBranchId.value,
             start_date: editStartDate.value,
             duration_days: Number(editDurationDays.value),
